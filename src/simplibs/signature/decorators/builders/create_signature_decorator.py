@@ -20,15 +20,14 @@ def create_signature_decorator(
 
     Returns:
         A decorator. Applied to a function, it returns a wrapper made by
-        `apply_signature_to_wraps`.
+        `apply_signature_to_wraps`; the function is always validated.
     """
 
     # 1. Define the decorator factory
     def decorator(function: Callable) -> Callable:
         return apply_signature_to_wraps(
-            function = function,
-            signature = signature,
-            _validate_call = _validate_call,
+            function=function,
+            signature=signature,
         )
 
     # 2. Return the decorator
@@ -43,7 +42,10 @@ Both `signature_copy` and `signature_set` have a finished `inspect.Signature`
 and need a decorator that applies it. This function is that last step, so the
 two share it.
 
-## `_validate_call` Is Forwarded
-The switch is handed on to `apply_signature_to_wraps`, so one flag controls the
-checks at creation and at decoration time.
+## The Decorated Function Is Always Checked
+`_validate_call` governs the arguments of this factory. The function that a
+decorator is applied to later is another input, given by someone else at another
+time, and nothing has checked it. `apply_signature_to_wraps` therefore always
+validates it, so decorating something that is not callable fails at once with a
+clear error and not when the result is first called.
 """

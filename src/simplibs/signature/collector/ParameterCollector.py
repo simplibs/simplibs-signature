@@ -2,11 +2,13 @@ import inspect
 from typing import Iterable
 from simplibs.validate import validate_call
 # Outers
+from .._commons import names_to_tuple
 # Inners
 from ._methods import add_param as _add_param
-from ._constants.groups import BINDING_NAMES
-from ._constants.strings import WITHOUT_DEFAULT, CONTAIN_DEFAULT
-from ._constants.kinds import (
+from ._constants import (
+    BINDING_NAMES,
+    WITHOUT_DEFAULT,
+    CONTAIN_DEFAULT,
     POSITIONAL_ONLY,
     POSITIONAL_OR_KEYWORD,
     VAR_POSITIONAL,
@@ -37,18 +39,19 @@ class ParameterCollector:
     def __init__(
         self,
         *,
-        excluded_names: Iterable[str] = (),
+        excluded_names: str | Iterable[str] = (),
         accept_double: bool = True,
         replace_double: bool = True,
         include_variadic: bool = True,
         include_binding: bool = True,
         flat_to_kwargs: bool = False,
         _validate_call: bool = True
-    ):
+    ) -> None:
         """Create a collector with its exclusion, collision and mode rules.
 
         Args:
-            excluded_names: Names to leave out (list, set, tuple or generator).
+            excluded_names: Names to leave out (list, set, tuple or generator);
+                a single string is one name.
             accept_double: If False, a name collision raises `ParamError`. If True,
                 `replace_double` decides who wins.
             replace_double: True: the later parameter replaces the earlier one.
@@ -64,7 +67,7 @@ class ParameterCollector:
         """
 
         # 1. Build excluded names set (variadics are excluded by kind, not by name)
-        self._excluded_names = set(excluded_names)
+        self._excluded_names = set(names_to_tuple(excluded_names))
         if not include_binding:
             self._excluded_names.update(BINDING_NAMES)
 
@@ -104,8 +107,9 @@ class ParameterCollector:
                 validation of the arguments; trusted internal callers pass it.
 
         Raises:
-            ParamError: On a refused collision (`accept_double=False`), a required
-                positional parameter after an optional one, or an unsupported kind.
+            ParamError: On a refused collision (`accept_double=False`), a positional
+                parameter that breaks Python's order rule, or an unsupported kind.
+                The collector is unchanged after such an error.
         """
         _add_param(
             param=param,
@@ -145,7 +149,9 @@ class ParameterCollector:
 
         Returns:
             A tuple ordered by kind (positional-only, ordinary, `*args`, keyword-only,
-            `**kwargs`) and, inside each kind, required before optional.
+            `**kwargs`). Inside the two positional kinds, required parameters come
+            before optional ones; keyword-only parameters keep the order they
+            were added in.
         """
         return tuple(
             param
@@ -173,15 +179,17 @@ with an order Python accepts. The collector is that chore, in one place.
 | `_accept_double`    | If False, a collision is an error.                                |
 | `_replace_double`   | Who wins a collision: the later or the earlier parameter.         |
 | `_flat_to_kwargs`   | Flat mode: everything keyword-only.                               |
-| `_seen_names`       | Name -> (kind, tier). Collision lookup and removal in O(1).       |
+| `_seen_names`       | Name -> (kind, tier). Collision lookup and removal.               |
 | `_params_map`       | Kind -> tier -> list. The storage.                                |
 
 ## Tiered Storage
 Each kind has two lists, `WITHOUT_DEFAULT` and `CONTAIN_DEFAULT`, and
 `get_ordered_params` reads them in the order Python requires: positional-only,
-ordinary, `*args`, keyword-only, `**kwargs`; required before optional inside a
-kind. Because the order comes from the storage, sources can be loaded in any
-order.
+ordinary, `*args`, keyword-only, `**kwargs`; required before optional inside the
+two positional kinds. Keyword-only parameters have a single tier and keep the
+order they arrived in. Because the order comes from the storage, sources can be
+loaded in any order; only a positional parameter that Python's order rule cannot
+accept is refused.
 
 ## Behaviour Lives in Plain Functions
 `add_param` (and its private parts) is a function in `_methods`; the class only
@@ -189,9 +197,18 @@ holds the state and passes it in. The rules can then be tested without
 building a collector.
 
 ## What It Refuses
-A collision when `accept_double=False`, a required positional parameter after an
-optional one, and a kind the storage has no slot for. It does not look at
-annotations or default values.
+A collision when `accept_double=False`, a positional parameter that breaks the
+order rule (a required one after an optional one, or an optional positional-only
+one in front of a required ordinary one), and a kind the storage has no slot
+for. It does not look at annotations or default values. A refusal never leaves
+a trace: the collector is as it was before the call.
+
+## Replacement
+A later parameter of the same kind and tier replaces an earlier one on the spot
+and keeps its position; see `add_param`.
+
+## Excluded Names
+A lone string is one name (`names_to_tuple`), not a collection of letters.
 
 ## `include_variadic` and `include_binding`
 Different mechanisms on purpose. Variadics have a kind of their own and are

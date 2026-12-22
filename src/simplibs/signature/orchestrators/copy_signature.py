@@ -4,7 +4,9 @@ from simplibs.sentinels import UNSET
 from simplibs.validate import validate_call
 # Outers
 from ..collector import ParameterCollector
-from ..tools.operations import get_signature, compose_signature
+from ..operations import get_signature, compose_signature
+# Inners
+from ._helpers import resolve_return_annotation
 
 
 @validate_call(materialize_iterators=True)
@@ -13,7 +15,7 @@ def copy_signature(
     *,
     return_annotation: Any = UNSET,
     extra_params: Iterable[inspect.Parameter] = (),
-    excluded_names: Iterable[str] = (),
+    excluded_names: str | Iterable[str] = (),
     accept_double: bool = True,
     replace_double: bool = True,
     include_variadic: bool = True,
@@ -28,9 +30,11 @@ def copy_signature(
 
     Args:
         function: The callable to copy the signature from.
-        return_annotation: The new return annotation. `UNSET` keeps the original.
+        return_annotation: The new return annotation, or a plain callable whose
+            return annotation is taken. `UNSET` keeps the original.
         extra_params: Parameters to add after the copied ones.
-        excluded_names: Names of parameters to leave out.
+        excluded_names: Names of parameters to leave out; a single string is one
+            name.
         accept_double: If False, a name collision raises `ParamError`. If True,
             `replace_double` decides who wins.
         replace_double: True: the later parameter replaces the earlier one.
@@ -83,7 +87,7 @@ def copy_signature(
 
     # 5. Determine final return annotation
     final_return = (
-        return_annotation
+        resolve_return_annotation(return_annotation, _validate_call=False)
         if return_annotation is not UNSET
         else signature.return_annotation
     )
@@ -104,10 +108,14 @@ The common case of `create_signature`: start from one function, then adjust.
 The original parameters are loaded first and `extra_params` second, so with
 `replace_double=True` the extras win.
 
-## `return_annotation` Is the Annotation Itself
-Unlike `create_signature(return_source=...)` it takes no callable to copy from:
-the source function is already the one being copied. `UNSET` keeps its own
-annotation, so `None` can still be requested.
+## `return_annotation`: an Annotation or a Function to Take It From
+The same rule as `create_signature(return_source=...)`, resolved by the same
+helper: a plain callable gives its return annotation, anything else is the
+annotation. The decorators call it `returns` in both `signature` and
+`signature_copy`, so the one name has to mean one thing. The difference between
+the two functions is only what "not given" does: `create_signature` has no
+annotation then, while here `UNSET` keeps the original's, so `None` can still
+be requested.
 
 ## Trusting Its Own Callers
 Every inner call passes `_validate_call=False`. The arguments were checked by

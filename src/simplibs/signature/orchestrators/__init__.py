@@ -6,7 +6,7 @@ _DESIGN_NOTES = """
 # Signature Orchestrators Sub-Package
 
 ## Purpose
-The high-level builders. They combine the collector with the tools into one
+The high-level builders. They combine the collector with the operations into one
 call. Plain imports, no `__all__`: the package root decides what is public.
 
 ## Internal Components Registry

@@ -3,6 +3,7 @@ from typing import Callable, Any, Iterable
 from simplibs.sentinels import UNSET
 from simplibs.validate import validate_call
 # Outers
+from .._commons import names_to_tuple
 from ..orchestrators import copy_signature
 # Inners
 from .builders import create_signature_decorator
@@ -10,11 +11,11 @@ from .builders import create_signature_decorator
 
 @validate_call(materialize_iterators=True)
 def signature_copy(
-    base_func: Callable,
+    function: Callable,
     *,
     returns: Any = UNSET,
     extras: Iterable[inspect.Parameter] = (),
-    excepts: Iterable[str] = (),
+    excepts: str | Iterable[str] = (),
     accept_double: bool = True,
     replace_double: bool = True,
     include_variadic: bool = True,
@@ -27,10 +28,11 @@ def signature_copy(
     A decorator form of `copy_signature`, with shorter parameter names.
 
     Args:
-        base_func: The callable to copy the signature from.
-        returns: The new return annotation. `UNSET` keeps the original.
+        function: The callable to copy the signature from.
+        returns: The new return annotation, or a callable whose return annotation
+            is taken (as in `signature`). `UNSET` keeps the original.
         extras: Parameters to add after the copied ones.
-        excepts: Names of parameters to leave out.
+        excepts: Names of parameters to leave out; a single string is one name.
         accept_double: If False, a name collision raises `ParamError`. If True,
             `replace_double` decides who wins.
         replace_double: True: the later parameter replaces the earlier one.
@@ -54,16 +56,16 @@ def signature_copy(
 
     # 1. Create the transformed signature
     signature = copy_signature(
-        function = base_func,
-        return_annotation = returns,
-        extra_params = tuple(extras),
-        excluded_names = tuple(excepts),
-        accept_double = accept_double,
-        replace_double = replace_double,
-        include_variadic = include_variadic,
-        include_binding = include_binding,
-        flat_to_kwargs = flat_to_kwargs,
-        _validate_call = False
+        function=function,
+        return_annotation=returns,
+        extra_params=tuple(extras),
+        excluded_names=names_to_tuple(excepts),
+        accept_double=accept_double,
+        replace_double=replace_double,
+        include_variadic=include_variadic,
+        include_binding=include_binding,
+        flat_to_kwargs=flat_to_kwargs,
+        _validate_call=False
     )
 
     # 2. Create and return the decorator
@@ -82,12 +84,14 @@ few more or a few less. This decorator copies the signature of that function
 and applies it to the wrapper.
 
 ## Built When the Decorator Is Created
-Unlike `signature`, the source is `base_func`, which is known at once, so the
+Unlike `signature`, the source is `function`, which is known at once, so the
 signature is made in the factory and every decorated function shares it.
 
 ## Shorter Names
 `returns`, `extras` and `excepts` are the decorator spelling of
-`return_annotation`, `extra_params` and `excluded_names`.
+`return_annotation`, `extra_params` and `excluded_names`, and they mean the
+same in every decorator: `returns` takes an annotation or a callable to take it
+from, in `signature` as in `signature_copy`.
 
 ## Related
 `copy_signature` is the same operation without the decorator.

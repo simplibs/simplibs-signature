@@ -10,19 +10,24 @@ from .decorators import (
     signature_copy,
     signature_set,
 )
+from .exceptions import SimplibsSignatureError
+from .modifiers import (
+    add_params_to_signature,
+    delete_params_from_signature,
+    replace_return_annotation_in_signature,
+)
+from .operations import (
+    compose_signature,
+    get_signature,
+    set_signature,
+)
 from .orchestrators import (
     copy_signature,
     create_signature,
 )
-from .tools import (
-    add_params_to_signature,
-    compose_signature,
+from .parameters import (
     create_keyword_parameter,
     create_positional_parameter,
-    delete_params_from_signature,
-    get_signature,
-    replace_return_annotation_in_signature,
-    set_signature,
 )
 
 
@@ -53,6 +58,8 @@ __all__ = [
     # Constants
     "ARGS",
     "KWARGS",
+    # Exceptions
+    "SimplibsSignatureError",
 ]
 
 
@@ -88,21 +95,28 @@ sub-package uses plain imports.
 | `apply_signature_to_wraps`               | Function  | A transparent wrapper reporting a given signature.     |
 | `create_signature_decorator`             | Function  | A decorator that applies a fixed signature.            |
 | `ARGS`, `KWARGS`                         | Constants | Ready-made `*args` and `**kwargs` parameters.          |
+| `SimplibsSignatureError`                 | Exception | Common base of every error this library raises.        |
 
 ## Internal Components Registry
 
 | Component       | Type        | Description                                                  |
 | :-------------- | :---------- | :----------------------------------------------------------- |
+| `_commons`      | Sub-package | Small bricks several domains use (`names_to_tuple`).         |
 | `collector`     | Sub-package | `ParameterCollector`: exclusion, collisions and order.       |
 | `constants`     | Sub-package | `ARGS` and `KWARGS`.                                         |
 | `decorators`    | Sub-package | The three decorators and the builders they are made of.      |
+| `exceptions`    | Sub-package | `SimplibsSignatureError`, the library's own error type.      |
+| `modifiers`     | Sub-package | Copies of a signature with parameters added or removed.      |
+| `operations`    | Sub-package | Reading, attaching and composing a signature.                |
 | `orchestrators` | Sub-package | `create_signature` and `copy_signature`.                     |
-| `tools`         | Sub-package | Parameter creators, signature operations and modifiers.      |
+| `parameters`    | Sub-package | The two parameter creators.                                  |
 
 ## How the Layers Fit
 `decorators` use `orchestrators`; `orchestrators` use the `collector` and
-`tools.operations`; `tools.modifiers` use the `collector`. Nothing points back
-up, so every layer can be used and tested without the ones above it.
+`operations`; `modifiers` use the `collector`; `operations` and `parameters`
+use nothing but the exceptions. Nothing points back up, so every layer can be
+used and tested without the ones above it. `exceptions`, `constants` and
+`_commons` stand below all of them and import nothing from the library.
 
 ## Rules Shared by Every Builder
 The same options mean the same thing in `create_signature`, `copy_signature`, the
@@ -110,7 +124,7 @@ decorators and (where offered) the modifiers.
 
 | Option             | Meaning                                                                  |
 | :----------------- | :----------------------------------------------------------------------- |
-| `accept_double`    | If False, a name collision raises `ParamError`.                          |
+| `accept_double`    | If False, a collision raises `ParamError` (a second `**kwargs` too).     |
 | `replace_double`   | Who wins a collision: the later parameter (True) or the earlier one.     |
 | `include_variadic` | If False, every `*args` and `**kwargs` is left out, whatever its name.   |
 | `include_binding`  | If False, parameters named `self` and `cls` are left out.                |
@@ -119,19 +133,48 @@ decorators and (where offered) the modifiers.
 A signature holds one `*args` and one `**kwargs`. A second one counts as a
 collision even under another name. With `replace_double=False` flat mode keeps
 both colliding parameters and renames the later one to `name_1`, `name_2`, ...
+With `accept_double=True` flat mode folds all `**kwargs` into one; with
+`accept_double=False` a second one is refused, as in every other mode.
+
+## Replacement and Order
+A parameter that replaces another of the same kind and tier takes its place, so
+re-annotating `a` in `def f(a, b=2)` is always possible. The two positional kinds
+are ordered required before optional; keyword-only parameters keep the order they
+arrived in. A refusal (a collision with `accept_double=False`, a positional order
+Python forbids) is raised before anything is changed.
+
+## Names to Leave Out
+`excluded_names` / `excepts` take a collection of names or a single string, which
+is one name.
 
 ## `_validate_call`
 Every public function is decorated with `@validate_call` and has the reserved
 keyword `_validate_call`. False skips the validation of that call's arguments.
 Internal calls pass False, because the outermost call has already validated them.
 It never changes what a function does with valid input. `compose_signature` is
-the example: the structure of the result is always checked.
+the example: the structure of the result is always checked. It concerns the
+arguments of the call only: a function that a decorator is applied to is another
+input, and it is always checked.
+
+## Errors
+Every error is a `ParamError` from `simplibs-exception` and also a
+`SimplibsSignatureError`, so `except SimplibsSignatureError` catches exactly the
+errors of this library. Where an error wraps a standard one (`ValueError`,
+`TypeError`, `SyntaxError`, ...), the standard type is in its MRO as well and
+existing `except` clauses keep working:
+
+    ParamError -> SimplibsSignatureError -> ValueError -> ...
+
+## Error Names
+A name is the prefix `SIGNATURE_`, the domain that raises it and what happened,
+and it ends with `_ERROR`: `SIGNATURE_COLLECTOR_DUPLICATE_PARAMETER_ERROR`. Raisers
+of one kind of failure share a name (the three composition errors are one
+`SIGNATURE_OPERATIONS_COMPOSITION_ERROR`); the standard exception in the MRO tells
+them apart.
 
 ## Where an Error Points
-Every error is a `ParamError` from `simplibs-exception`. It leaves all simplibs
+It leaves all simplibs
 frames out of the reported location, so the message points at the code that
 called the library; only if no other frame is left does it fall back to the
-last one. That is why no file here sets `skip_locations`. Where an error wraps
-a standard one (`ValueError`, `TypeError`, `SyntaxError`, ...), the standard type
-is in its MRO and existing `except` clauses keep working.
+last one. That is why no file here sets `skip_locations`.
 """

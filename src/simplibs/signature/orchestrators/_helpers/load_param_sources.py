@@ -3,7 +3,7 @@ from typing import Callable
 from simplibs.validate import validate_call
 # Outers
 from ...collector import ParameterCollector
-from ...tools.operations import get_signature
+from ...operations import get_signature
 # Inners
 from ._validations import raise_invalid_parameter_source_error
 
@@ -22,10 +22,6 @@ def load_param_sources(
         param_sources: Parameters and callables, in the order they are loaded.
         _validate_call: Reserved switch of `@validate_call`. False skips the
             validation of the arguments; trusted internal callers pass it.
-
-    Raises:
-        ParamError: If a source is neither a parameter nor a callable, or if
-            the collector refuses a parameter.
     """
 
     for index, item in enumerate(param_sources):

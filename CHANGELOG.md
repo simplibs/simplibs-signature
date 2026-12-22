@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.0.0] - 2026-12-23
+
+The first production release. The everyday API is the one of 0.3.0; this release fixes the places where it did not do what it promised, gives every error one common type, and freezes the names.
+
+### 🔄 Changed
+
+#### Exceptions
+
+* **Breaking:** every `error_name` is now a code with the prefix of the library, the domain that raises it and what happened (`DUPLICATE PARAMETER ERROR` became `SIGNATURE_COLLECTOR_DUPLICATE_PARAMETER_ERROR`)
+* Error names: `SIGNATURE_COLLECTOR_DUPLICATE_PARAMETER_ERROR`, `SIGNATURE_COLLECTOR_INVALID_PARAMETER_KIND_ERROR`, `SIGNATURE_COLLECTOR_INVALID_PARAMETER_ORDER_ERROR`, `SIGNATURE_MODIFIERS_STRUCTURE_ERROR`, `SIGNATURE_MODIFIERS_TYPE_ERROR`, `SIGNATURE_OPERATIONS_ATTACH_ERROR`, `SIGNATURE_OPERATIONS_COMPOSITION_ERROR`, `SIGNATURE_OPERATIONS_INTROSPECTION_ERROR`, `SIGNATURE_ORCHESTRATORS_INVALID_PARAMETER_SOURCE_ERROR`, `SIGNATURE_PARAMETERS_INVALID_DEFAULT_VALUE_ERROR`
+* Every card is also a `SimplibsSignatureError`, next to the standard exception it wraps (`ParamError -> SimplibsSignatureError -> ValueError -> ...`), so `except ValueError` keeps working
+
+#### Decorators
+
+* **Breaking:** `signature_copy(function, *, returns, extras, excepts)` — the first parameter was `base_func`, now `function` as in `copy_signature`
+* `signature_copy(..., returns=...)` takes an annotation or a plain callable whose return annotation is taken, as `signature(..., returns=...)` always did
+* `signature`, `signature_copy`, `signature_set` and `create_signature_decorator` always check the function they are applied to; a non-callable fails at once with a `ValidationError`, whatever `_validate_call` says
+* The wrapper of `apply_signature_to_wraps` is a generator function or an async generator function when the original is, and its `__annotations__` follow the signature it reports
+
+#### Orchestrators
+
+* `copy_signature(function, *, return_annotation, ...)` takes an annotation or a plain callable whose return annotation is taken, as `create_signature(return_source=...)` does
+* `excluded_names` and `excepts` accept a single string, which is one name and not its letters
+
+#### Collector
+
+* **Breaking:** keyword-only parameters keep the order they came in; they used to be sorted required before optional, so `copy_signature` of `def f(*, a=1, b)` gave `(*, b, a=1)`
+* **Breaking:** flat mode (`flat_to_kwargs=True`) refuses a second `**kwargs` when `accept_double=False`, like every other collision; with the default all `**kwargs` are still folded into one
+* A parameter that replaces another of the same kind and tier takes its place, and a refusal changes nothing: the collector is as it was before the call
+
+#### Structure
+
+* The internal sub-package `tools/` is split into `parameters/`, `operations/` and `modifiers/`; every public name is still imported from `simplibs.signature`
+
+#### Dependencies
+
+* `simplibs-exception>=1.3.0` — the `ParamError` cards, and a tuple in `exception=`
+* `simplibs-sentinels>=1.0.0` — `UNSET`, "argument not given" where `None` is a real value
+
+### ✨ Added
+
+#### Exceptions
+
+* `SimplibsSignatureError` — the common base of every error this library raises, importable from `simplibs.signature`
+* `SIGNATURE_OPERATIONS_ATTACH_ERROR` raised by `set_signature(function, signature)` for an object that refuses `__signature__`, as a bound method or a built-in does
+
+### 🐛 Fixed
+
+* `@signature(create_positional_parameter("a", annotation=int))` on `def f(a, b=2)` no longer raises `SIGNATURE_COLLECTOR_INVALID_PARAMETER_ORDER_ERROR` (also `create_signature`, `copy_signature`, `signature_copy`, `add_params_to_signature`)
+* `ParameterCollector` no longer hands out `(a=1, /, b)`: an optional positional-only parameter in front of a required ordinary one is refused
+* A refused `ParameterCollector.add_param(param)` no longer loses the parameter it was about to replace
+* A new `*args` that collides with an ordinary `args` and with a stored `*other` no longer leaves `(*other, *args)` behind
+* Flat mode no longer produces an invalid signature or loses `**kwargs` when an ordinary parameter is called `kwargs`; the folded `**kwargs` becomes `**kwargs_1`
+* `create_keyword_parameter("x", annotation=float, default=1)` is no longer refused: `float` accepts an `int` and `complex` an `int` or a `float`
+* A `Protocol` or `TypedDict` annotation no longer leaks a bare `TypeError` from the check of a default
+* `excepts="self"` no longer leaves out the parameters `s`, `e`, `l` and `f`
+* `create_signature(return_source=NewType(...))` no longer drops the annotation
+* `compose_signature(parameters)` refuses a second `*args` or `**kwargs` on Python 3.11 to 3.13, where `inspect` accepted it
+* `get_signature(function)` raises a card, not a bare `NameError`, for an annotation that names something undefined (Python 3.14 evaluates annotations lazily)
+* `how_to_fix` of the signature type error was a one-element tuple
+
+### 📋 Improved
+
+* Tested on Python 3.11 to 3.14 and with the lowest allowed versions of the dependencies; `mypy` reports nothing
+
+---
+
 ## [0.3.0] - 2026-11-07
 
 A rewrite of the internals to the current simplibs style. The everyday API is the same
@@ -219,3 +286,14 @@ read the **Breaking** section before upgrading.
 - **Validation Suite** — Robust internal validation for types, 
   callables, and signature compatibility.
 - Full test coverage (~273 tests)
+
+---
+
+## Legend
+
+* 🔄 **Changed** — modifications to existing functionality
+* ✨ **Added** — new features and components
+* 🐛 **Fixed** — bug fixes
+* 📋 **Improved** — enhancements to existing features
+* ⚠️ **Deprecated** — deprecated functionality (not used yet in this project)
+* 🗑️ **Removed** — removed functionality (not used yet in this project)

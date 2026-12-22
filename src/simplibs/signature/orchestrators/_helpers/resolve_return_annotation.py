@@ -1,10 +1,10 @@
 import inspect
 from inspect import isclass
-from typing import Any
+from typing import Any, NewType
 from simplibs.sentinels import UNSET
 from simplibs.validate import validate_call
 # Outers
-from ...tools.operations import get_signature
+from ...operations import get_signature
 
 
 @validate_call
@@ -24,20 +24,18 @@ def resolve_return_annotation(
 
     Returns:
         The annotation, or `inspect.Signature.empty` for none.
-
-    Raises:
-        ParamError: If the callable's signature cannot be read.
     """
 
     # 1. No source given
     if return_source is UNSET:
         return inspect.Signature.empty
 
-    # 2. A plain callable (not a class, not a typing construct): take its return annotation
+    # 2. A plain callable (not a class, not a typing construct, not a NewType): take its return annotation
     if (
         callable(return_source)
         and not isclass(return_source)
         and not hasattr(return_source, "__origin__")
+        and not isinstance(return_source, NewType)
     ):
         return get_signature(
             function=return_source,
@@ -58,8 +56,14 @@ convenience, a function to take it from: `return_source=other_function`.
 ## How a Callable Is Told From an Annotation
 A class is callable too, and so are `list[int]` and other generics, yet they
 are annotations. A source counts as "a function to copy from" only if it is
-callable, not a class and has no `__origin__`. Everything else, `None`
-included, is used as the annotation.
+callable, not a class, has no `__origin__` and is not a `NewType`. Everything
+else, `None` included, is used as the annotation.
+
+## `NewType`
+`UserId = NewType("UserId", int)` is callable, is not a class and has no
+`__origin__`, yet it is an annotation. Taken for a function, it would give an
+empty return annotation and the caller would never know. It is told apart by
+its type.
 
 ## `UNSET`, Not `None`
 `None` is a valid annotation (returns nothing), so "not given" needs a marker

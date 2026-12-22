@@ -1,5 +1,7 @@
-from simplibs.signature.collector._constants.kinds import KEYWORD_ONLY, POSITIONAL_OR_KEYWORD
-from simplibs.signature.collector._constants.strings import CONTAIN_DEFAULT, WITHOUT_DEFAULT
+import inspect
+from typing import Callable
+from simplibs.signature.collector._constants import KEYWORD_ONLY, POSITIONAL_OR_KEYWORD
+from simplibs.signature.collector._constants import CONTAIN_DEFAULT, WITHOUT_DEFAULT
 from simplibs.signature.collector._methods._remove_param import _remove_param
 
 
@@ -10,7 +12,7 @@ def _store(storage, param):
     seen[param.name] = (param.kind, tier)
 
 
-def test_removes_the_parameter_and_forgets_the_name(storage, make_param):
+def test_removes_the_parameter_and_forgets_the_name(storage: tuple[dict, dict], make_param: Callable[..., inspect.Parameter]) -> None:
     x, y = make_param("x"), make_param("y")
     _store(storage, x)
     _store(storage, y)
@@ -23,7 +25,7 @@ def test_removes_the_parameter_and_forgets_the_name(storage, make_param):
     assert "y" in seen
 
 
-def test_looks_into_the_tier_the_index_points_to(storage, make_param):
+def test_looks_into_the_tier_the_index_points_to(storage: tuple[dict, dict], make_param: Callable[..., inspect.Parameter]) -> None:
     required = make_param("a", KEYWORD_ONLY)
     optional = make_param("b", KEYWORD_ONLY, default=1)
     _store(storage, required)
@@ -36,7 +38,7 @@ def test_looks_into_the_tier_the_index_points_to(storage, make_param):
     assert params_map[KEYWORD_ONLY][CONTAIN_DEFAULT] == []
 
 
-def test_unknown_name_changes_nothing(storage, make_param):
+def test_unknown_name_changes_nothing(storage: tuple[dict, dict], make_param: Callable[..., inspect.Parameter]) -> None:
     _store(storage, make_param("x"))
     seen, params_map = storage
 
@@ -46,7 +48,7 @@ def test_unknown_name_changes_nothing(storage, make_param):
     assert len(params_map[POSITIONAL_OR_KEYWORD][WITHOUT_DEFAULT]) == 1
 
 
-def test_a_removed_name_can_be_stored_again(storage, make_param):
+def test_a_removed_name_can_be_stored_again(storage: tuple[dict, dict], make_param: Callable[..., inspect.Parameter]) -> None:
     _store(storage, make_param("x"))
     seen, params_map = storage
 

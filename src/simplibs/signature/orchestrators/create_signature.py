@@ -4,7 +4,7 @@ from simplibs.sentinels import UNSET
 from simplibs.validate import validate_call
 # Outers
 from ..collector import ParameterCollector
-from ..tools.operations import compose_signature
+from ..operations import compose_signature
 # Inners
 from ._helpers import load_param_sources, resolve_return_annotation
 
@@ -14,7 +14,7 @@ from ._helpers import load_param_sources, resolve_return_annotation
 def create_signature(
     *param_sources: inspect.Parameter | Callable,
     return_source: Any = UNSET,
-    excluded_names: Iterable[str] = (),
+    excluded_names: str | Iterable[str] = (),
     accept_double: bool = True,
     replace_double: bool = True,
     include_variadic: bool = True,
@@ -32,7 +32,8 @@ def create_signature(
             contributes all of its parameters.
         return_source: `UNSET` for no return annotation, a callable whose return
             annotation is taken, or an annotation itself.
-        excluded_names: Names of parameters to leave out.
+        excluded_names: Names of parameters to leave out; a single string is one
+            name.
         accept_double: If False, a name collision raises `ParamError`. If True,
             `replace_double` decides who wins.
         replace_double: True: the later parameter replaces the earlier one.
@@ -56,13 +57,13 @@ def create_signature(
 
     # 1. Prepare the collector
     collector = ParameterCollector(
-        excluded_names = excluded_names,
-        accept_double = accept_double,
-        replace_double = replace_double,
-        include_variadic = include_variadic,
-        include_binding = include_binding,
-        flat_to_kwargs = flat_to_kwargs,
-        _validate_call = False
+        excluded_names=excluded_names,
+        accept_double=accept_double,
+        replace_double=replace_double,
+        include_variadic=include_variadic,
+        include_binding=include_binding,
+        flat_to_kwargs=flat_to_kwargs,
+        _validate_call=False
     )
 
     # 2. Load parameters from all sources
@@ -80,9 +81,9 @@ def create_signature(
 
     # 4. Compose the final signature
     return compose_signature(
-        parameters = collector.get_ordered_params(),
-        return_annotation = return_annotation,
-        _validate_call = False
+        parameters=collector.get_ordered_params(),
+        return_annotation=return_annotation,
+        _validate_call=False
     )
 
 

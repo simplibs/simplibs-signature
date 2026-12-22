@@ -43,7 +43,9 @@ surprisingly little: it accepts `(*a, *b)` without a word. `simplibs-signature` 
   the order valid whatever the order you add them in. You say *what* goes in, never *where*.
 * **Sources in, priority by order.** A source is an `inspect.Parameter` or any callable (all its
   parameters are taken). Sources are merged in the order given, and with the default settings the
-  **later one wins** a name collision — so the order of your arguments is the priority.
+  **later one wins** a name collision — so the order of your arguments is the priority. A parameter
+  that replaces another of its kind and tier takes over its place, so giving `a` an annotation in
+  `def f(a, b=2)` is always possible.
 * **One `*args`, one `**kwargs`.** A signature holds one of each. A second one is a collision even
   under another name (`*a` after `*args`) and is settled by the same rules as any duplicate.
 * **Nothing is changed behind your back.** The decorators wrap, the modifiers return a new
@@ -56,12 +58,16 @@ surprisingly little: it accepts `(*a, *b)` without a word. `simplibs-signature` 
   the decorators are thin wrappers over them.
 * **Every error is a card.** A wrong call is a `ParamError` from
   [`simplibs-exception`](https://pypi.org/project/simplibs-exception/) — what was given, what was
-  expected, how to fix it — and it points at **your** code, not at the library's insides.
-* **Layers that only look left.** `constants` ← `collector` ← `tools` ← `orchestrators` ←
-  `decorators` — every layer imports only from those before it.
+  expected, how to fix it — and it points at **your** code, not at the library's insides. Every one of
+  them is also a `SimplibsSignatureError`, so `except SimplibsSignatureError` catches this library's
+  errors and nothing else.
+* **A refusal changes nothing.** An error is raised before anything is modified, so a collector that
+  refused a parameter is exactly as it was.
+* **Layers that only look left.** `exceptions`, `constants`, `_commons` ← `collector` ← `operations`, `parameters`, `modifiers` ←
+  `orchestrators` ← `decorators` — every layer imports only from those before it.
 
 ```python
-create_signature(f, g, accept_double=False)    # -> raises: DUPLICATE PARAMETER ERROR — 'rest' collides with the already defined variadic positional parameter 'args'
+create_signature(f, g, accept_double=False)    # -> raises: SIGNATURE_COLLECTOR_DUPLICATE_PARAMETER_ERROR — 'rest' collides with the already defined variadic positional parameter 'args'
 create_signature(f, 5)                         # -> raises: ValidationError — a source must be a Parameter or a callable
 ```
 
@@ -73,10 +79,17 @@ create_signature(f, 5)                         # -> raises: ValidationError — 
 pip install simplibs-signature
 ```
 
-Requires Python 3.11+. Runtime dependencies: [`simplibs-exception`](https://pypi.org/project/simplibs-exception/)
-(the error cards), [`simplibs-validate`](https://pypi.org/project/simplibs-validate/)
-(`@validate_call` on every public function) and [`simplibs-sentinels`](https://pypi.org/project/simplibs-sentinels/)
-(`UNSET`, the marker of "not given" — `None` is a valid return annotation, so it cannot play that part).
+Requires Python 3.11+ (tested on 3.11 to 3.14). Runtime dependencies (installed automatically):
+[`simplibs-exception`](https://pypi.org/project/simplibs-exception/) (the `ParamError` cards of every error, and the testing tools),
+[`simplibs-sentinels`](https://pypi.org/project/simplibs-sentinels/) (`UNSET`: "argument not given" where `None` is a real value) and
+[`simplibs-validate`](https://pypi.org/project/simplibs-validate/) (`@validate_call` on every public function).
+
+> ⚠️ **Migration note (0.3 → 1.0):** four things can change what your code sees.
+> The `error_name` of every card is now a code with the prefix `SIGNATURE_` (`DUPLICATE PARAMETER ERROR` became
+> `SIGNATURE_COLLECTOR_DUPLICATE_PARAMETER_ERROR`); `signature_copy(base_func=...)` is `signature_copy(function=...)`;
+> keyword-only parameters keep the order they came in instead of being sorted; and `flat_to_kwargs=True` with
+> `accept_double=False` refuses a second `**kwargs`. Every error is now also a `SimplibsSignatureError`. The full list is in the
+> [CHANGELOG](https://github.com/simplibs/simplibs-signature/blob/main/CHANGELOG.md).
 
 ---
 
@@ -139,6 +152,8 @@ from simplibs.signature import (
     create_keyword_parameter,
 )
 
+def original(a: int, b: str = "x", *args, **kwargs) -> bool: ...
+
 sig = inspect.signature(original)       # (a: int, b: str = 'x', *args, **kwargs) -> bool
 
 add_params_to_signature(sig, [create_keyword_parameter("dry_run", annotation=bool, default=False)])
@@ -151,7 +166,10 @@ replace_return_annotation_in_signature(sig, int)             # -> (a: int, b: st
 ### Level 4: The collector, when you want full control
 
 ```python
+import inspect
 from simplibs.signature import ParameterCollector, compose_signature
+
+def original(a: int, b: str = "x", *args, **kwargs) -> bool: ...
 
 collector = ParameterCollector(include_variadic=False)
 collector.add_params(inspect.signature(original).parameters.values())
@@ -166,12 +184,13 @@ compose_signature(collector.get_ordered_params(), int)       # -> (a: int, b: st
 
 ```
 src/simplibs/signature/
+├── _commons/             ◄── names_to_tuple — a small brick several folders use (internal)
+├── exceptions/           ◄── SimplibsSignatureError — the common base of every error here
 ├── constants/            ◄── ARGS, KWARGS — ready-made *args and **kwargs parameters
+├── parameters/           ◄── create_keyword_parameter, create_positional_parameter
+├── operations/           ◄── get_signature, set_signature, compose_signature
+├── modifiers/            ◄── add_params_to_signature, delete_params_from_signature, replace_return_annotation_in_signature
 ├── collector/            ◄── ParameterCollector — one valid, ordered set of parameters
-├── tools/                ◄── The small building blocks
-│   ├── parameters/       ◄── create_keyword_parameter, create_positional_parameter
-│   ├── operations/       ◄── get_signature, set_signature, compose_signature
-│   └── modifiers/        ◄── add_params_to_signature, delete_params_from_signature, replace_return_annotation_in_signature
 ├── orchestrators/        ◄── create_signature, copy_signature — the high-level builders
 └── decorators/           ◄── signature, signature_copy, signature_set (+ builders)
 ```
@@ -188,6 +207,7 @@ from simplibs.signature import (
     create_positional_parameter, create_keyword_parameter,
     apply_signature_to_wraps, create_signature_decorator,
     ARGS, KWARGS,
+    SimplibsSignatureError,                          # the error base
 )
 ```
 
@@ -198,7 +218,7 @@ they are offered — the modifiers and the collector itself.
 
 | Option             | Default | Meaning                                                                          |
 |--------------------|---------|----------------------------------------------------------------------------------|
-| `accept_double`    | `True`  | If `False`, a name collision raises a `ParamError`. If `True`, `replace_double` decides. |
+| `accept_double`    | `True`  | If `False`, a collision raises a `ParamError` — also a second `**kwargs` in flat mode. If `True`, `replace_double` decides. |
 | `replace_double`   | `True`  | Who wins a collision: the **later** parameter (`True`) or the **earlier** one (`False`). |
 | `include_variadic` | `True`  | If `False`, every `*args` and `**kwargs` is left out, whatever it is called.      |
 | `include_binding`  | `True`  | If `False`, parameters named `self` and `cls` are left out.                        |
@@ -206,7 +226,9 @@ they are offered — the modifiers and the collector itself.
 | `_validate_call`   | `True`  | Reserved switch of `@validate_call`: `False` skips the validation of the arguments. |
 
 Parameters that take several values — `excepts`, `extras`, `excluded_names`, `extra_params`,
-`params_to_add`, `parameters` — accept **any iterable**: a list, a tuple, a set or a generator.
+`params_to_add`, `parameters` — accept **any iterable**: a list, a tuple, a set or a generator. The two
+that hold names, `excepts` and `excluded_names`, also accept **one string, which is one name**
+(`excepts="self"` leaves out `self`, not the letters `s`, `e`, `l`, `f`).
 Every public function with such a parameter is decorated with
 `@validate_call(materialize_iterators=True)` (from `simplibs-validate`), so a generator is read once
 and the function receives a tuple that it can read again; its items are still validated. With
@@ -217,24 +239,25 @@ and the function receives a tuple that it can read again; its items are still va
 ## 🎀 `decorators/` — Give a wrapper its real signature
 
 Three decorators that differ in **where the signature comes from**, and the two builders they are made of.
-Each returns a transparent wrapper — sync or async, as the function is — that reports the new signature
-to `inspect`, and leaves the original function untouched.
+Each returns a transparent wrapper — a plain function, a coroutine function, a generator or an async
+generator, as the function is — that reports the new signature to `inspect` and in its `__annotations__`,
+and leaves the original function untouched. The function a decorator is applied to is always checked.
 
 | Name                         | Description / Parameters                                                                                          |
 |------------------------------|-------------------------------------------------------------------------------------------------------------------|
 | `signature`                  | Assembles the signature from sources and, by default, the function itself (`*params`, `returns`, `excepts`, `use_func`, `func_first`, + shared options). |
-| `signature_copy`             | Copies another callable's signature, with changes (`base_func`, `returns`, `extras`, `excepts`, + shared options).  |
+| `signature_copy`             | Copies another callable's signature, with changes (`function`, `returns`, `extras`, `excepts`, + shared options).    |
 | `signature_set`              | Attaches a finished `inspect.Signature` (`signature`).                                                              |
 | `create_signature_decorator` | Turns a finished signature into a reusable decorator (`signature`).                                                 |
 | `apply_signature_to_wraps`   | Wraps one function in a transparent wrapper with a given signature (`function`, `signature`).                       |
 
-➡️ [README_SIGNATURE_DECORATORS](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_SIGNATURE_DECORATORS.md)
+➡️ [README_DECORATORS](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_DECORATORS.md)
 
 ---
 
 ## 🎼 `orchestrators/` — Build a whole signature in one call
 
-The high-level builders. They combine the collector with the tools: load the sources, settle the return
+The high-level builders. They combine the collector with the operations: load the sources, settle the return
 annotation, compose and validate the result.
 
 | Function           | Description / Parameters                                                                                              |
@@ -242,7 +265,7 @@ annotation, compose and validate the result.
 | `create_signature` | A signature from any mix of parameters and callables (`*param_sources`, `return_source`, `excluded_names`, + shared options). |
 | `copy_signature`   | A changed copy of one callable's signature (`function`, `return_annotation`, `extra_params`, `excluded_names`, + shared options). |
 
-➡️ [README_SIGNATURE_ORCHESTRATORS](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_SIGNATURE_ORCHESTRATORS.md)
+➡️ [README_ORCHESTRATORS](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_ORCHESTRATORS.md)
 
 ---
 
@@ -259,50 +282,106 @@ keyword-only API.
 | `add_params`         | Adds several, one after another (`params`).                                                                |
 | `get_ordered_params` | Returns the stored parameters in the order Python requires; a tuple.                                       |
 
-➡️ [README_SIGNATURE_PARAMETER_COLLECTOR](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_SIGNATURE_PARAMETER_COLLECTOR.md)
+➡️ [README_PARAMETERCOLLECTOR](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_PARAMETERCOLLECTOR.md)
 
 ---
 
-## 🔧 `tools/` — The small building blocks
+## 🩹 `modifiers/` — Change a signature you already have
 
-Independent functions: create a parameter, read, build and attach a signature, change a signature. They
-know nothing about the orchestrators or the decorators above them.
+Three functions that take an `inspect.Signature` and return a **changed copy**; none of them changes its input.
 
-| Function                                 | Group      | Description / Parameters                                                       |
-|------------------------------------------|------------|--------------------------------------------------------------------------------|
-| `create_positional_parameter`            | parameters | A positional-only or ordinary parameter (`name`, `annotation`, `default`, `positional_only`). |
-| `create_keyword_parameter`               | parameters | A keyword-only parameter (`name`, `annotation`, `default`).                    |
-| `get_signature`                          | operations | Reads a signature, with a readable failure (`function`).                       |
-| `set_signature`                          | operations | Attaches a signature through `__signature__` — changes the function itself (`function`, `signature`). |
-| `compose_signature`                      | operations | Builds an `inspect.Signature` and always checks its structure (`parameters`, `return_annotation`). |
-| `add_params_to_signature`                | modifiers  | A copy of a signature with parameters added (`signature`, `params_to_add`, `accept_double`, `replace_double`, `flat_to_kwargs`). |
-| `delete_params_from_signature`           | modifiers  | A copy of a signature without the named parameters (`signature`, `excluded_names`). |
-| `replace_return_annotation_in_signature` | modifiers  | A copy of a signature with another return annotation (`signature`, `new_return_annotation`). |
-| `ARGS`, `KWARGS`                         | constants  | Ready-made `*args` and `**kwargs` parameters.                                    |
+| Function                                 | Description / Parameters                                                       |
+|------------------------------------------|--------------------------------------------------------------------------------|
+| `add_params_to_signature`                | A copy of a signature with parameters added (`signature`, `params_to_add`, `accept_double`, `replace_double`, `flat_to_kwargs`). |
+| `delete_params_from_signature`           | A copy of a signature without the named parameters (`signature`, `excluded_names`). |
+| `replace_return_annotation_in_signature` | A copy of a signature with another return annotation (`signature`, `new_return_annotation`). |
 
-➡️ [README_SIGNATURE_TOOLS](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_SIGNATURE_TOOLS.md)
+➡️ [README_MODIFIERS](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_MODIFIERS.md)
+
+---
+
+## 🔬 `operations/` — Read, attach and compose a signature
+
+Three functions that work on a signature as an object. Only `set_signature` changes anything: the function you give it.
+
+| Function            | Description / Parameters                                                                 |
+|---------------------|------------------------------------------------------------------------------------------|
+| `get_signature`     | Reads a signature, with a readable failure (`function`).                                 |
+| `set_signature`     | Attaches a signature through `__signature__` — changes the function itself (`function`, `signature`). |
+| `compose_signature` | Builds an `inspect.Signature` and always checks its structure (`parameters`, `return_annotation`). |
+
+➡️ [README_OPERATIONS](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_OPERATIONS.md)
+
+---
+
+## 🧱 `parameters/` — Short constructors of parameters
+
+Two functions that build an `inspect.Parameter` and say only what a caller means; `annotation` and `default` must be named.
+
+| Function                      | Description / Parameters                                                       |
+|-------------------------------|--------------------------------------------------------------------------------|
+| `create_positional_parameter` | A positional-only or ordinary parameter (`name`, `annotation`, `default`, `positional_only`). |
+| `create_keyword_parameter`    | A keyword-only parameter (`name`, `annotation`, `default`).                    |
+
+➡️ [README_PARAMETERS](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_PARAMETERS.md)
+
+---
+
+## 🔖 `constants/` — Ready-made `*args` and `**kwargs`
+
+Two ready-made `inspect.Parameter` objects, so that nobody spells out a variadic parameter by hand.
+
+| Constant | Description                                         |
+|----------|-----------------------------------------------------|
+| `ARGS`   | The parameter `*args`.                              |
+| `KWARGS` | The parameter `**kwargs`.                           |
+
+➡️ [README_CONSTANTS](https://github.com/simplibs/simplibs-signature/blob/main/docs/README_CONSTANTS.md)
 
 ---
 
 ## ⚠️ Exceptions
 
-The library defines no exceptions of its own. A wrong call is a structured
-[`simplibs.exception`](https://pypi.org/project/simplibs-exception/) `ParamError` card; its `label` names the
-offending part and its `value` is what was given. Where a card wraps a standard exception, that type is in
-its MRO, so an existing `except ValueError:` keeps working. An argument of the wrong type is a
-`ValidationError` raised by `@validate_call` before the function runs.
+The library has one exception type of its own, `SimplibsSignatureError` (importable from `simplibs.signature`). It is never raised
+alone: every error is a structured [`simplibs.exception`](https://pypi.org/project/simplibs-exception/) `ParamError` card that has
+`SimplibsSignatureError` in its MRO, next to the standard exception it wraps:
 
-| Error name                       | Wraps                                 | Raised when                                                              |
-|----------------------------------|---------------------------------------|--------------------------------------------------------------------------|
-| `DUPLICATE PARAMETER ERROR`      | `ValueError`                          | A name — or a second `*args` / `**kwargs` — collides and `accept_double=False` |
-| `INVALID PARAMETER ORDER`        | `SyntaxError`                         | A required positional parameter would follow an optional one              |
-| `INVALID PARAMETER KIND ERROR`   | `KeyError`                            | A parameter has a kind the collector cannot store                         |
-| `INVALID PARAMETER SOURCE`       | `TypeError`                           | A source of `create_signature` is neither a `Parameter` nor a callable    |
-| `INVALID DEFAULT VALUE`          | `TypeError`                           | A default value contradicts a plain-class annotation                      |
-| `SIGNATURE INTROSPECTION ERROR`  | `ValueError`, `TypeError`             | `get_signature` cannot read the signature of an object                    |
-| `SIGNATURE COMPOSITION ERROR`    | `ValueError`, `AttributeError`, `TypeError` | `compose_signature` gets parameters that do not form a signature     |
-| `SIGNATURE STRUCTURE ERROR`      | `ValueError`                          | `add_params_to_signature` produces a structure `inspect` refuses           |
-| `SIGNATURE TYPE ERROR`           | `TypeError`                           | `add_params_to_signature` meets a parameter of an unusable type            |
+```
+ParamError  ->  SimplibsSignatureError  ->  ValueError  ->  ...
+```
+
+So `except SimplibsSignatureError:` catches every error of this library, and an existing `except ValueError:` keeps working. The names
+of the cards are codes that start with `SIGNATURE_`, then the folder that raises them and what happened. The card's `label` names the
+offending part and its `value` is what was given. An argument of the wrong type is a `ValidationError` raised by `@validate_call` before
+the function runs; it does not belong to this library.
+
+| Error name                                                | Class        | Wraps                                       | Raised when |
+|-----------------------------------------------------------|--------------|---------------------------------------------|-------------|
+| `SIGNATURE_COLLECTOR_DUPLICATE_PARAMETER_ERROR`           | `ParamError` | `ValueError`                                | A name — or a second `*args` / `**kwargs` — collides and `accept_double=False` |
+| `SIGNATURE_COLLECTOR_INVALID_PARAMETER_KIND_ERROR`        | `ParamError` | `KeyError`                                  | A parameter has a kind the collector cannot store |
+| `SIGNATURE_COLLECTOR_INVALID_PARAMETER_ORDER_ERROR`       | `ParamError` | `SyntaxError`                               | A required positional parameter would follow an optional one, or an optional positional-only one would precede a required ordinary one |
+| `SIGNATURE_MODIFIERS_STRUCTURE_ERROR`                     | `ParamError` | `ValueError`                                | `add_params_to_signature` produces a structure `inspect` refuses |
+| `SIGNATURE_MODIFIERS_TYPE_ERROR`                          | `ParamError` | `TypeError`                                 | `add_params_to_signature` meets a parameter of an unusable type |
+| `SIGNATURE_OPERATIONS_ATTACH_ERROR`                       | `ParamError` | `AttributeError`, `TypeError`               | `set_signature` meets an object that refuses `__signature__` (a bound method, a built-in) |
+| `SIGNATURE_OPERATIONS_COMPOSITION_ERROR`                  | `ParamError` | `ValueError`, `AttributeError`, `TypeError` | `compose_signature` gets parameters that do not form a signature (also a second `*args` / `**kwargs`) |
+| `SIGNATURE_OPERATIONS_INTROSPECTION_ERROR`                | `ParamError` | `ValueError`, `TypeError`, `NameError`      | `get_signature` cannot read the signature of an object (`NameError`: an annotation names something undefined, Python 3.14) |
+| `SIGNATURE_ORCHESTRATORS_INVALID_PARAMETER_SOURCE_ERROR`  | `ParamError` | `TypeError`                                 | A source of `create_signature` is neither a `Parameter` nor a callable |
+| `SIGNATURE_PARAMETERS_INVALID_DEFAULT_VALUE_ERROR`        | `ParamError` | `TypeError`                                 | A default value contradicts a plain-class annotation |
+
+Every card points at **your** call: all `simplibs` frames are left out of the reported location, and only if nothing else is left
+does it fall back to the last one. Each helper README ends with the errors of its own package.
+
+----------------------------------|---------------------------------------|--------------------------------------------------------------------------|
+| `SIGNATURE_COLLECTOR_DUPLICATE_PARAMETER_ERROR`      | `ValueError`                          | A name — or a second `*args` / `**kwargs` — collides and `accept_double=False` |
+| `SIGNATURE_COLLECTOR_INVALID_PARAMETER_ORDER_ERROR`        | `SyntaxError`                         | A required positional parameter would follow an optional one, or an optional positional-only one would precede a required ordinary one |
+| `SIGNATURE_COLLECTOR_INVALID_PARAMETER_KIND_ERROR`   | `KeyError`                            | A parameter has a kind the collector cannot store                         |
+| `SIGNATURE_ORCHESTRATORS_INVALID_PARAMETER_SOURCE_ERROR`       | `TypeError`                           | A source of `create_signature` is neither a `Parameter` nor a callable    |
+| `SIGNATURE_PARAMETERS_INVALID_DEFAULT_VALUE_ERROR`          | `TypeError`                           | A default value contradicts a plain-class annotation                      |
+| `SIGNATURE_OPERATIONS_INTROSPECTION_ERROR`  | `ValueError`, `TypeError`, `NameError` | `get_signature` cannot read the signature of an object (`NameError`: an annotation names something undefined, Python 3.14) |
+| `SIGNATURE_OPERATIONS_ATTACH_ERROR`         | `AttributeError`, `TypeError`         | `set_signature` meets an object that refuses `__signature__` (a bound method, a built-in) |
+| `SIGNATURE_OPERATIONS_COMPOSITION_ERROR`    | `ValueError`, `AttributeError`, `TypeError` | `compose_signature` gets parameters that do not form a signature (also a second `*args` / `**kwargs`) |
+| `SIGNATURE_MODIFIERS_STRUCTURE_ERROR`      | `ValueError`                          | `add_params_to_signature` produces a structure `inspect` refuses           |
+| `SIGNATURE_MODIFIERS_TYPE_ERROR`           | `TypeError`                           | `add_params_to_signature` meets a parameter of an unusable type            |
 
 Every card points at **your** call: all `simplibs` frames are left out of the reported location, and only if
 nothing else is left does it fall back to the last one. Each helper README ends with the errors of its own package.
