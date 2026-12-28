@@ -68,7 +68,7 @@ surprisingly little: it accepts `(*a, *b)` without a word. `simplibs-signature` 
 
 ```python
 create_signature(f, g, accept_double=False)    # -> raises: SIGNATURE_COLLECTOR_DUPLICATE_PARAMETER_ERROR — 'rest' collides with the already defined variadic positional parameter 'args'
-create_signature(f, 5)                         # -> raises: ValidationError — a source must be a Parameter or a callable
+create_signature(f, 5)                         # -> raises: ValidationError (also a SimplibsSignatureError) — a source must be a Parameter or a callable
 ```
 
 ---
@@ -353,7 +353,8 @@ ParamError  ->  SimplibsSignatureError  ->  ValueError  ->  ...
 So `except SimplibsSignatureError:` catches every error of this library, and an existing `except ValueError:` keeps working. The names
 of the cards are codes that start with `SIGNATURE_`, then the folder that raises them and what happened. The card's `label` names the
 offending part and its `value` is what was given. An argument of the wrong type is a `ValidationError` raised by `@validate_call` before
-the function runs; it does not belong to this library.
+the function runs. It keeps its own error name and is a `SimplibsSignatureError` too. If you catch both, the `except` clause
+that comes first wins.
 
 | Error name                                                | Class        | Wraps                                       | Raised when |
 |-----------------------------------------------------------|--------------|---------------------------------------------|-------------|
@@ -366,6 +367,7 @@ the function runs; it does not belong to this library.
 | `SIGNATURE_OPERATIONS_COMPOSITION_ERROR`                  | `ParamError` | `ValueError`, `AttributeError`, `TypeError` | `compose_signature` gets parameters that do not form a signature (also a second `*args` / `**kwargs`) |
 | `SIGNATURE_OPERATIONS_INTROSPECTION_ERROR`                | `ParamError` | `ValueError`, `TypeError`, `NameError`      | `get_signature` cannot read the signature of an object (`NameError`: an annotation names something undefined, Python 3.14) |
 | `SIGNATURE_ORCHESTRATORS_INVALID_PARAMETER_SOURCE_ERROR`  | `ParamError` | `TypeError`                                 | A source of `create_signature` is neither a `Parameter` nor a callable |
+| `SIGNATURE_PARAMETERS_INVALID_NAME_ERROR` | `ParamError` | `ValueError` | A parameter name is not an identifier or is a keyword |
 | `SIGNATURE_PARAMETERS_INVALID_DEFAULT_VALUE_ERROR`        | `ParamError` | `TypeError`                                 | A default value contradicts a plain-class annotation |
 
 Every card points at **your** call: all `simplibs` frames are left out of the reported location, and only if nothing else is left
@@ -376,6 +378,7 @@ does it fall back to the last one. Each helper README ends with the errors of it
 | `SIGNATURE_COLLECTOR_INVALID_PARAMETER_ORDER_ERROR`        | `SyntaxError`                         | A required positional parameter would follow an optional one, or an optional positional-only one would precede a required ordinary one |
 | `SIGNATURE_COLLECTOR_INVALID_PARAMETER_KIND_ERROR`   | `KeyError`                            | A parameter has a kind the collector cannot store                         |
 | `SIGNATURE_ORCHESTRATORS_INVALID_PARAMETER_SOURCE_ERROR`       | `TypeError`                           | A source of `create_signature` is neither a `Parameter` nor a callable    |
+| `SIGNATURE_PARAMETERS_INVALID_NAME_ERROR` | `ValueError` | A parameter name is not an identifier or is a keyword |
 | `SIGNATURE_PARAMETERS_INVALID_DEFAULT_VALUE_ERROR`          | `TypeError`                           | A default value contradicts a plain-class annotation                      |
 | `SIGNATURE_OPERATIONS_INTROSPECTION_ERROR`  | `ValueError`, `TypeError`, `NameError` | `get_signature` cannot read the signature of an object (`NameError`: an annotation names something undefined, Python 3.14) |
 | `SIGNATURE_OPERATIONS_ATTACH_ERROR`         | `AttributeError`, `TypeError`         | `set_signature` meets an object that refuses `__signature__` (a bound method, a built-in) |

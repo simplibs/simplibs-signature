@@ -3,11 +3,12 @@ from inspect import isclass
 from typing import Any, NewType
 from simplibs.sentinels import UNSET
 from simplibs.validate import validate_call
+from ...exceptions import SimplibsSignatureError
 # Outers
 from ...operations import get_signature
 
 
-@validate_call
+@validate_call(exception=SimplibsSignatureError)
 def resolve_return_annotation(
     return_source: Any,
     *,

@@ -1,6 +1,7 @@
 from typing import Any, Iterable
 import inspect
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Inners
 from ._validations import (
     raise_signature_composition_value_error,
@@ -9,7 +10,7 @@ from ._validations import (
 )
 
 
-@validate_call(materialize_iterators=True)
+@validate_call(materialize_iterators=True, exception=SimplibsSignatureError)
 def compose_signature(
     parameters: Iterable[inspect.Parameter],
     return_annotation: Any = inspect.Signature.empty,

@@ -47,6 +47,7 @@ Creates a **positional** parameter: ordinary (passed by position or by name) by 
 
 **Raises:**
 * `ParamError` (`SIGNATURE_PARAMETERS_INVALID_DEFAULT_VALUE_ERROR`): `default` does not fit a plain-class `annotation`.
+* `ParamError` (`SIGNATURE_PARAMETERS_INVALID_NAME_ERROR`): `name` is not a valid parameter name.
 * `ValidationError`: an argument has the wrong type.
 
 **Example usage:**
@@ -173,6 +174,7 @@ Creates a **keyword-only** parameter — one that can only be passed by name and
 
 **Raises:**
 * `ParamError` (`SIGNATURE_PARAMETERS_INVALID_DEFAULT_VALUE_ERROR`): `default` does not fit a plain-class `annotation`.
+* `ParamError` (`SIGNATURE_PARAMETERS_INVALID_NAME_ERROR`): `name` is not a valid parameter name.
 * `ValidationError`: an argument has the wrong type.
 
 **Example usage:**
@@ -222,10 +224,11 @@ def create_keyword_parameter(
 
 ### Errors of this package
 
-Every error is a structured [`ParamError`](https://pypi.org/project/simplibs-exception/) card; the name starts with `SIGNATURE_`. Every card is also a `SimplibsSignatureError`, so `except SimplibsSignatureError` catches them all. An argument of the wrong type is a `ValidationError` from `@validate_call` and never reaches these.
+Every error is a structured [`ParamError`](https://pypi.org/project/simplibs-exception/) card; the name starts with `SIGNATURE_`. Every card is also a `SimplibsSignatureError`, so `except SimplibsSignatureError` catches them all. An argument of the wrong type is a `ValidationError` from `@validate_call`: it has no `SIGNATURE_` name, but it is a `SimplibsSignatureError` too.
 
 | Error name | Card | Wraps | Raised by | When |
 |---|---|---|---|---|
+| `SIGNATURE_PARAMETERS_INVALID_NAME_ERROR` | `ParamError` | `ValueError` | `create_positional_parameter`, `create_keyword_parameter` | A parameter name is not an identifier or is a keyword |
 | `SIGNATURE_PARAMETERS_INVALID_DEFAULT_VALUE_ERROR` | `ParamError` | `TypeError` | `create_positional_parameter`, `create_keyword_parameter` | A default value contradicts a plain-class annotation (a `str` default for `int`). |
 
 [▲ Back to top](#-table-of-contents)

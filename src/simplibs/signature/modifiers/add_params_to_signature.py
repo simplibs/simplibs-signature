@@ -1,13 +1,14 @@
 import inspect
 from typing import Iterable
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Outers
 from ..collector import ParameterCollector
 # Inners
 from ._validations import raise_signature_type_error, raise_signature_structure_value_error
 
 
-@validate_call(materialize_iterators=True)
+@validate_call(materialize_iterators=True, exception=SimplibsSignatureError)
 def add_params_to_signature(
     signature: inspect.Signature,
     params_to_add: Iterable[inspect.Parameter],

@@ -2,6 +2,7 @@ import inspect
 from typing import Callable, Any, Iterable
 from simplibs.sentinels import UNSET
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Outers
 from .._commons import names_to_tuple
 from ..orchestrators import create_signature
@@ -9,7 +10,7 @@ from ..orchestrators import create_signature
 from .builders import apply_signature_to_wraps
 
 
-@validate_call(materialize_iterators=True)
+@validate_call(materialize_iterators=True, exception=SimplibsSignatureError)
 def signature(
     *params: inspect.Parameter | Callable,
     returns: Any = UNSET,
@@ -62,7 +63,7 @@ def signature(
     excluded_names = names_to_tuple(excepts)
 
     # 2. Define the decorator; the function it is applied to is always checked
-    @validate_call
+    @validate_call(exception=SimplibsSignatureError)
     def decorator(function: Callable) -> Callable:
 
         # 3. The function is one of the sources: before `params` or behind them

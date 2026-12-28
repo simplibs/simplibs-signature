@@ -1,6 +1,7 @@
 import inspect
 from typing import Callable
 from simplibs.validate import validate_call
+from ...exceptions import SimplibsSignatureError
 # Outers
 from ...collector import ParameterCollector
 from ...operations import get_signature
@@ -8,7 +9,7 @@ from ...operations import get_signature
 from ._validations import raise_invalid_parameter_source_error
 
 
-@validate_call
+@validate_call(exception=SimplibsSignatureError)
 def load_param_sources(
     collector: ParameterCollector,
     param_sources: tuple[inspect.Parameter | Callable, ...],

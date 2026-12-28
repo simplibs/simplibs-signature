@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.1.0] - 2026-12-28
+
+`except SimplibsSignatureError` now catches the refused arguments too.
+
+### 🔄 Changed
+
+* The `ValidationError` for an argument of the wrong type is also a `SimplibsSignatureError`; its class and `error_name` are the same. Where code has separate `except` clauses for both, the one that comes first now wins
+* `simplibs-exception>=1.5.0` and `simplibs-validate>=1.2.1`
+
+### 🐛 Fixed
+
+* `create_positional_parameter` and `create_keyword_parameter` answer an invalid name (`"1x"`, `"class"`) with a card, `SIGNATURE_PARAMETERS_INVALID_NAME_ERROR`, instead of the bare `ValueError` of `inspect`; `except ValueError` still catches it. An empty name, which raised a bare `IndexError`, gets the same card
+
+---
+
 ## [1.0.0] - 2026-12-23
 
 The first production release. The everyday API is the one of 0.3.0; this release fixes the places where it did not do what it promised, gives every error one common type, and freezes the names.

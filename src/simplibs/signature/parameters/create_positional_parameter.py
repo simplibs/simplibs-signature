@@ -1,11 +1,15 @@
 import inspect
 from typing import Any
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Inners
-from ._validations import validate_default_matches_annotation
+from ._validations import (
+    raise_signature_parameter_name_error,
+    validate_default_matches_annotation,
+)
 
 
-@validate_call
+@validate_call(exception=SimplibsSignatureError)
 def create_positional_parameter(
     name: str,
     *,
@@ -32,7 +36,8 @@ def create_positional_parameter(
         An `inspect.Parameter` of kind `POSITIONAL_ONLY` or `POSITIONAL_OR_KEYWORD`.
 
     Raises:
-        ParamError: If `default` does not fit a plain class `annotation`.
+        ParamError: If `name` is not a valid parameter name, or `default` does not
+            fit a plain class `annotation`.
     """
 
     # 1. A default that contradicts its annotation is refused (unless validation is off)
@@ -47,12 +52,17 @@ def create_positional_parameter(
     )
 
     # 3. Build the parameter
-    return inspect.Parameter(
-        name=name,
-        kind=kind,
-        default=default,
-        annotation=annotation,
-    )
+    try:
+        return inspect.Parameter(
+            name=name,
+            kind=kind,
+            default=default,
+            annotation=annotation,
+        )
+    except ValueError as e:
+        raise_signature_parameter_name_error(name, e)
+    except IndexError:  # CPython fails this way on an empty name
+        raise_signature_parameter_name_error(name, ValueError("a parameter name must not be empty"))
 
 
 _DESIGN_NOTES = """

@@ -1,9 +1,10 @@
 import inspect
 from typing import Any
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 
 
-@validate_call
+@validate_call(exception=SimplibsSignatureError)
 def replace_return_annotation_in_signature(
     signature: inspect.Signature,
     new_return_annotation: Any,

@@ -1,3 +1,4 @@
+from simplibs.signature.exceptions import SimplibsSignatureError
 from typing import Any
 import inspect
 
@@ -56,3 +57,13 @@ def test_validation_switch_skips_the_default_check() -> None:
     param = create_positional_parameter("x", annotation=int, default="text", _validate_call=False)
 
     assert param.default == "text"
+
+
+@pytest.mark.parametrize("name", ["1x", "class", "a b", ""])
+@pytest.mark.parametrize("validate", [True, False])
+def test_create_positional_parameter_refuses_an_invalid_name_with_a_card(name: str, validate: bool) -> None:
+    with pytest.raises(SimplibsSignatureError) as caught:
+        create_positional_parameter(name, _validate_call=validate)
+
+    assert isinstance(caught.value, ValueError)
+    assert caught.value.error_name == "SIGNATURE_PARAMETERS_INVALID_NAME_ERROR"

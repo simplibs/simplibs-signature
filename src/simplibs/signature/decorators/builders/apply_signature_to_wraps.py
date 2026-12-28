@@ -2,11 +2,12 @@ import inspect
 from typing import Any, Callable, cast
 from functools import wraps
 from simplibs.validate import validate_call
+from ...exceptions import SimplibsSignatureError
 # Inners
 from ._annotations_from_signature import _annotations_from_signature
 
 
-@validate_call
+@validate_call(exception=SimplibsSignatureError)
 def apply_signature_to_wraps(
     function: Callable,
     signature: inspect.Signature,

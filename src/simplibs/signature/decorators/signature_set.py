@@ -1,11 +1,12 @@
 import inspect
 from typing import Callable
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Inners
 from .builders import create_signature_decorator
 
 
-@validate_call
+@validate_call(exception=SimplibsSignatureError)
 def signature_set(
     signature: inspect.Signature,
     *,

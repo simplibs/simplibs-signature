@@ -157,9 +157,10 @@ arguments of the call only: a function that a decorator is applied to is another
 input, and it is always checked.
 
 ## Errors
-Every error is a `ParamError` from `simplibs-exception` and also a
+Every error of the library's own is a `ParamError` from `simplibs-exception` and also a
 `SimplibsSignatureError`, so `except SimplibsSignatureError` catches exactly the
-errors of this library. Where an error wraps a standard one (`ValueError`,
+errors of this library. That includes the `ValidationError` for an argument of
+the wrong type, because every `@validate_call` gets the marker too. Where an error wraps a standard one (`ValueError`,
 `TypeError`, `SyntaxError`, ...), the standard type is in its MRO as well and
 existing `except` clauses keep working:
 

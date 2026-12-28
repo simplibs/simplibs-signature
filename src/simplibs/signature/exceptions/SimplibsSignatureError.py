@@ -2,7 +2,8 @@ class SimplibsSignatureError(Exception):
     """The common base of every error raised by `simplibs-signature`.
 
     Every `ParamError` this library raises has it in its MRO, next to the
-    standard error that describes the failure (`ValueError`, `TypeError`, ...).
+    standard error that describes the failure (`ValueError`, `TypeError`, ...),
+    and so does the `ValidationError` for a refused argument.
     `except SimplibsSignatureError` therefore catches exactly the errors of this
     library and nothing else.
     """
@@ -25,6 +26,11 @@ it joins the MRO next to the standard error:
 
 Existing `except ValueError` / `except TypeError` / `except SyntaxError` clauses
 keep working, and `except SimplibsSignatureError` is the new, narrower net.
+
+## Argument Validation
+Every `@validate_call` of the library is given `exception=SimplibsSignatureError`,
+so a refused argument is caught by the same `except` clause. It stays a
+`ValidationError` with its own `error_name`.
 
 ## Plain `Exception` Base
 It inherits only from `Exception`. The standard error in the tuple decides the

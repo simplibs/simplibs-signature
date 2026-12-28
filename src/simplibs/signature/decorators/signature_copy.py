@@ -2,6 +2,7 @@ import inspect
 from typing import Callable, Any, Iterable
 from simplibs.sentinels import UNSET
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Outers
 from .._commons import names_to_tuple
 from ..orchestrators import copy_signature
@@ -9,7 +10,7 @@ from ..orchestrators import copy_signature
 from .builders import create_signature_decorator
 
 
-@validate_call(materialize_iterators=True)
+@validate_call(materialize_iterators=True, exception=SimplibsSignatureError)
 def signature_copy(
     function: Callable,
     *,

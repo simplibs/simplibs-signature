@@ -1,11 +1,12 @@
 import inspect
 from typing import Iterable
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Outers
 from ..collector import ParameterCollector
 
 
-@validate_call(materialize_iterators=True)
+@validate_call(materialize_iterators=True, exception=SimplibsSignatureError)
 def delete_params_from_signature(
     signature: inspect.Signature,
     excluded_names: str | Iterable[str],

@@ -1,6 +1,7 @@
 import inspect
 from typing import Iterable
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Outers
 from .._commons import names_to_tuple
 # Inners
@@ -35,7 +36,7 @@ class ParameterCollector:
     _flat_to_kwargs: bool
     _params_map: dict[inspect._ParameterKind, dict[str, list[inspect.Parameter]]]
 
-    @validate_call(materialize_iterators=True)
+    @validate_call(materialize_iterators=True, exception=SimplibsSignatureError)
     def __init__(
         self,
         *,
@@ -92,7 +93,7 @@ class ParameterCollector:
             )
         }
 
-    @validate_call
+    @validate_call(exception=SimplibsSignatureError)
     def add_param(
         self,
         param: inspect.Parameter,
@@ -122,7 +123,7 @@ class ParameterCollector:
             params_map=self._params_map,
         )
 
-    @validate_call(materialize_iterators=True)
+    @validate_call(materialize_iterators=True, exception=SimplibsSignatureError)
     def add_params(
         self,
         params: Iterable[inspect.Parameter],

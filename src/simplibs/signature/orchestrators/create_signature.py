@@ -2,6 +2,7 @@ import inspect
 from typing import Callable, Any, Iterable
 from simplibs.sentinels import UNSET
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Outers
 from ..collector import ParameterCollector
 from ..operations import compose_signature
@@ -10,7 +11,7 @@ from ._helpers import load_param_sources, resolve_return_annotation
 
 
 
-@validate_call(materialize_iterators=True)
+@validate_call(materialize_iterators=True, exception=SimplibsSignatureError)
 def create_signature(
     *param_sources: inspect.Parameter | Callable,
     return_source: Any = UNSET,

@@ -1,11 +1,12 @@
 import inspect
 from typing import Any, Callable, cast
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Inners
 from ._validations import raise_signature_attach_error
 
 
-@validate_call
+@validate_call(exception=SimplibsSignatureError)
 def set_signature(
     function: Callable,
     signature: inspect.Signature,

@@ -1,6 +1,7 @@
 import inspect
 from typing import Callable
 from simplibs.validate import validate_call
+from ..exceptions import SimplibsSignatureError
 # Inners
 from ._validations import (
     raise_signature_introspection_name_error,
@@ -9,7 +10,7 @@ from ._validations import (
 )
 
 
-@validate_call
+@validate_call(exception=SimplibsSignatureError)
 def get_signature(
     function: Callable,
     *,
